@@ -1,0 +1,24 @@
+--- linux-BUILD.gn.orig	2026-12-15 17:34:20.452361717 +0800
++++ linux-BUILD.gn.new	2026-12-15 17:34:20.781704815 +0800
+@@ -10,6 +10,11 @@
+   visibility = [ "//:optimize_gn_gen" ]
+ }
+ 
++declare_args() {
++  # Optional -mcpu value for ARM64 Linux target toolchains (e.g. "oryon-1").
++  linux_arm64_mcpu = ""
++}
++
+ # This is included by reference in the //build/config/compiler config that
+ # is applied to all targets. It is here to separate out the logic that is
+ # Linux-only. This is not applied to Android, but is applied to ChromeOS.
+@@ -18,6 +23,9 @@
+     import("//build/config/arm.gni")
+     cflags = []
+     asmflags = []
++    if (linux_arm64_mcpu != "") {
++      cflags += [ "-mcpu=$linux_arm64_mcpu" ]
++    }
+     if (arm_control_flow_integrity == "standard") {
+       cflags += [ "-mbranch-protection=standard" ]
+       asmflags += [ "-mbranch-protection=standard" ]

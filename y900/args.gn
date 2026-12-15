@@ -1,0 +1,43 @@
+# Chromium 159.0.8154.58 for Lenovo Y900 (TB522FU, Qualcomm SM8750 Oryon + Adreno 830)
+# Cross-compiled from x86_64 Linux with Chromium's pinned clang/Rust and Debian sysroot.
+is_official_build = true
+is_debug = false
+target_os = "linux"
+target_cpu = "arm64"
+
+# Release optimization: PGO profile (bundled chrome/build/pgo_profiles), ThinLTO.
+chrome_pgo_phase = 2
+use_thin_lto = true
+thin_lto_enable_optimizations = true
+
+# Oryon-specific code generation (LSE atomics, dotprod, i8mm, bf16, tuning).
+linux_arm64_mcpu = "oryon-1"
+
+# V8 pointer compression is default on arm64; keep explicit (Node shows 2.7-4x
+# regression on Oryon when pointer compression is disabled).
+v8_enable_pointer_compression = true
+
+# Hardware video decode: build VA-API and V4L2 together. Chromium 159 allows
+# both (media/gpu/args.gni + media/base/decoder.cc); VA-API is default, and
+# runtime --enable-features=PreferV4L2VideoAcceleration selects V4L2.
+use_vaapi = true
+use_v4l2_codec = true
+use_av1_hw_decoder = true
+ffmpeg_branding = "Chrome"
+proprietary_codecs = true
+
+# Size / build speed.
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+treat_warnings_as_errors = false
+disable_fieldtrial_testing_config = true
+blink_enable_generated_code_formatting = false
+
+# Desktop integration.
+use_qt5 = false
+use_qt6 = false
+rtc_use_pipewire = true
+enable_hangout_services_extension = true
+enable_widevine = true
+use_siso = false

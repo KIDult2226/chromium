@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Launcher for the user-local Chromium arm64 build on Lenovo Y900.
+# Flags are read from ~/.config/chromium-y900-flags.conf (one arg per line,
+# shell-style quotes allowed, '#' comments ignored), like Arch's chromium wrapper.
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)
+flags=()
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/chromium-y900-flags.conf"
+if [[ -f $conf ]]; then
+    mapfile -d '' flags < <(grep -vE '^[[:space:]]*(#|$)' "$conf" | tr -d '\r' | xargs -r printf '%s\0')
+fi
+export CHROME_WRAPPER="$0"
+export CHROME_DESKTOP=chromium.desktop
+export CHROME_VERSION_EXTRA="Y900"
+exec "$here/chromium" "${flags[@]}" "$@"
