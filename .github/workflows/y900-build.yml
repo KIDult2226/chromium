@@ -1,0 +1,131 @@
+name: Chromium arm64 for Y900
+
+on:
+  workflow_dispatch:
+    inputs:
+      thin_lto:
+        description: "Enable ThinLTO (slower link; may exceed the 6h job limit on 4 vCPU)"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - y900-arm64
+    paths:
+      - ".github/workflows/y900-build.yml"
+      - "y900/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Runner resources
+        run: |
+          nproc
+          free -h
+          df -h /
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo swapoff -a || true
+          sudo rm -f /swapfile || true
+          df -h /
+
+      - name: Set up Go 1.26
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache: false
+
+      - name: Install missing host tools
+        run: |
+          need=()
+          command -v bsdtar >/dev/null || need+=("libarchive-tools")
+          command -v ninja >/dev/null || need+=("ninja-build")
+          command -v java >/dev/null || need+=("openjdk-17-jre-headless")
+          if [ ${#need[@]} -gt 0 ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "${need[@]}"
+          fi
+          command -v bsdtar
+          command -v ninja && ninja --version
+          java -version 2>&1 | head -n 1
+          go version
+          python3 --version
+
+      - name: Fetch y900 build files
+        run: |
+          base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/y900"
+          files=(
+            LICENSE README.md RESEARCH.md args.gn
+            patches/0001-linux-arm64-allow-mcpu-tuning.patch
+            patches/0002-hermetic-python.patch
+            patches/0003-revert-gn-check-includes.patch
+            patches/0004-blink-bindings-workers.patch
+            scripts/build-y900-arm64.sh
+            scripts/package-y900.sh
+            scripts/fetch-deps.py
+            configs/chromium-flags.conf
+            configs/chromium-flags-v4l2.conf
+            configs/chromium-y900
+          )
+          for f in "${files[@]}"; do
+            mkdir -p "repo/y900/$(dirname "$f")"
+            curl -fsSL --retry 3 "$base/$f" -o "repo/y900/$f"
+          done
+          chmod +x repo/y900/scripts/build-y900-arm64.sh \
+            repo/y900/scripts/package-y900.sh \
+            repo/y900/scripts/fetch-deps.py \
+            repo/y900/configs/chromium-y900
+
+      - name: Configure build args
+        run: |
+          if [ "${{ inputs.thin_lto }}" = "true" ]; then
+            sed -i 's/^use_thin_lto = .*/use_thin_lto = true/; s/^thin_lto_enable_optimizations = .*/thin_lto_enable_optimizations = true/' repo/y900/args.gn
+          else
+            sed -i 's/^use_thin_lto = .*/use_thin_lto = false/; s/^thin_lto_enable_optimizations = .*/thin_lto_enable_optimizations = false/' repo/y900/args.gn
+          fi
+          grep -E '^(is_official_build|target_cpu|chrome_pgo_phase|use_thin_lto|thin_lto_enable_optimizations|linux_arm64_mcpu|v8_enable_pointer_compression|use_vaapi|use_v4l2_codec|use_av1_hw_decoder|ffmpeg_branding|proprietary_codecs) =' repo/y900/args.gn
+
+      - name: Build Chromium 159 arm64
+        env:
+          WORK: ${{ github.workspace }}/work
+          JOBS: 4
+        run: |
+          bash repo/y900/scripts/build-y900-arm64.sh
+          df -h /
+
+      - name: Package runtime
+        env:
+          WORK: ${{ github.workspace }}/work
+        run: |
+          bash repo/y900/scripts/package-y900.sh
+          ls -lh work/chromium-y900-*.tar.gz
+          file work/src/chromium-159.0.8154.58/out/Release/chrome
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-y900-159.0.8154.58-arm64
+          path: work/chromium-y900-*.tar.gz
+          retention-days: 14
+          compression-level: 0
+
+      - name: Summary
+        run: |
+          {
+            echo "### Chromium arm64 for Y900"
+            echo "- ThinLTO: \`${{ inputs.thin_lto || false }}\`"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Artifact: \`chromium-y900-159.0.8154.58-arm64\`"
+            echo '```'
+            sha256sum work/chromium-y900-*.tar.gz
+            file work/src/chromium-159.0.8154.58/out/Release/chrome
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
