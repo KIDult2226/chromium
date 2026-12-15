@@ -99,10 +99,11 @@ mkdir -p "$SRC/out/$OUT"
 cp "$Y900_DIR/args.gn" "$SRC/out/$OUT/args.gn"
 
 echo "==> Generating GN files"
-"$SRC/buildtools/linux64/gn" gen "$SRC/out/$OUT"
+cd "$SRC"
+./buildtools/linux64/gn gen "out/$OUT"
 
 echo "==> Building chrome and chrome_sandbox with $JOBS jobs"
-nice -n 5 ninja -C "$SRC/out/$OUT" -j "$JOBS" chrome chrome_sandbox
+nice -n 5 ninja -C "out/$OUT" -j "$JOBS" chrome chrome_sandbox
 
 echo "==> Done"
 echo "    source: $SRC"
