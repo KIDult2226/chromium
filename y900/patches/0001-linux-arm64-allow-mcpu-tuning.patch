@@ -1,5 +1,5 @@
---- linux-BUILD.gn.orig	2026-12-15 17:34:20.452361717 +0800
-+++ linux-BUILD.gn.new	2026-12-15 17:34:20.781704815 +0800
+--- a/build/config/linux/BUILD.gn
++++ b/build/config/linux/BUILD.gn
 @@ -10,6 +10,11 @@
    visibility = [ "//:optimize_gn_gen" ]
  }

@@ -47,6 +47,25 @@ as a fallback.
 
 ## Building
 
+### GitHub Actions (recommended — no local build resources needed)
+
+The workflow [`.github/workflows/y900-build.yml`](../.github/workflows/y900-build.yml)
+cross-builds on a GitHub-hosted `ubuntu-24.04` runner (4 vCPU, 16 GB RAM,
+150 GB SSD) and uploads the packaged runtime as the artifact
+`chromium-y900-159.0.8154.58-arm64`.
+
+- Trigger: **Actions → Chromium arm64 for Y900 → Run workflow** on branch
+  `y900-arm64`, or push a change under `y900/`.
+- `thin_lto` input defaults to `false`: the 4 vCPU runner has a 6-hour job
+  limit and PGO already applies (`-fprofile-use=...profdata`, `chrome_pgo_phase=2`).
+  Set `thin_lto: true` on a faster/larger runner if you want the full
+  ThinLTO link.
+- The workflow does not checkout the huge Chromium history; it fetches only
+  the small `y900/` files from `raw.githubusercontent.com`, then downloads the
+  official Chromium 159.0.8154.58 tarball.
+
+### Local / self-hosted build
+
 Host requirements: x86_64 Linux, ~80 GiB free disk, ≥16 GiB RAM (32 GiB
 recommended), `python3`, `curl`, `xz`, `patch`, `java`, `go`, `bsdtar`, and
 kernel UAPI headers (`/usr/include/linux`, Linux ≥6.5 for V4L2 AV1 controls —
